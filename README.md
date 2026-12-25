@@ -1,21 +1,21 @@
-# 🗂️ @robert.tools/sample
+# 🗂️ @robert.tools/check-lib
 
-<description>
+Checks a lib against specific things.
 
 ## 📜 Usage
 
 ### 🟢 Installation
 
 ```bash
-npm install @robert.tools/sample
+npm install @robert.tools/check-lib
 ```
 
 ### 📝 Sample usage
 
 ```typescript
-import { <name> } from '@robert.tools/sample';
+import { check-lib } from '@robert.tools/check-lib';
 
-<name>('hello'); // '<name>: hello'
+check-lib('hello'); // 'check-lib: hello'
 ```
 
 ## 🗃️ commands

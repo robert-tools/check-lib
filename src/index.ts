@@ -90,4 +90,4 @@ export const runCheck = (checks: CHECKS, opts: OPTS = {}) => {
 };
 
 // 🗃️ export types
-export type { CHECKS, CHECK_RESULT } from './index.d';
+export type { CHECKS, CHECK_RESULT, REPO } from './index.d';

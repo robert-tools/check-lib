@@ -1,6 +1,6 @@
 {
     "name": "@robert.tools/check-lib",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Checks a lib against specific things.",
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",

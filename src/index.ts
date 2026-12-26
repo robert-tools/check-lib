@@ -1,6 +1,6 @@
 import { FS } from '@robert.tools/fs';
 
-import type { CHECK_RESULT, CHECKS, REPO, OPTS } from './index.d';
+import type { CHECK_RESULT, CHECKS, REPO, OPTS } from './types';
 import { getResponse } from '@robert.tools/http';
 
 /**
@@ -90,4 +90,4 @@ export const runCheck = (checks: CHECKS, opts: OPTS = {}) => {
 };
 
 // 🗃️ export types
-export type { CHECKS, CHECK_RESULT, REPO } from './index.d';
+export type { CHECKS, CHECK_RESULT, REPO } from './types.d';

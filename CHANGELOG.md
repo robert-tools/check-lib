@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+### 🐛 bug fixes
+
+- make REPO type as valid exported type
+
 ## 1.0.1
 
 ### 🗃️ API changes

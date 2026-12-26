@@ -1,9 +1,10 @@
 import mock from 'mock-fs';
 import { fileContains, fileExists, getRawUrl, runCheck } from './index';
 import { spyOnURLs } from '@robert.tools/testing';
+import type { REPO } from './types.d';
 
 // ⚓ CONSTANTS
-const repo = { owner: 'owner', repo: 'repo', branch: 'main' };
+const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
 
 const contentRemote = 'My remote Content';
 const LOCAL_1 = 'some local Content';

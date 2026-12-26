@@ -1,11 +1,93 @@
+import { FS } from '@robert.tools/fs';
+
+import type { CHECK_RESULT, CHECKS, REPO, OPTS } from './index.d';
+import { getResponse } from '@robert.tools/http';
+
 /**
- * 🗂️ main module
- * @version 1.0.0
- * @date 2026-12-25
- * @license MIT
- * @author Robert Willemelis <github.com/willi84>
+ * 🎯 Get the raw URL of a file in a GitHub repository
+ * @param {REPO} repo ➡️ the repository information
+ * @returns {string} 📤 the raw URL of the file in the repository
  */
-import type { SAMPLE } from './index.d';
-export function sample(value: SAMPLE): string {
-    return `sample: ${value}`;
-}
+export const getRawUrl = (repo: REPO, path: string): string => {
+    const host = 'https://raw.githubusercontent.com';
+    return `${host}/${repo.owner}/${repo.repo}/${repo.branch}/${path}`;
+};
+
+/**
+ * 🎯 Check if a file exists locally or in a GitHub repository
+ * @param {string} path ➡️ the file path to check
+ * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
+ * @returns {boolean} 📤 true if the file exists, false otherwise
+ */
+export const fileExists = (path: string, opts: OPTS = {}) => {
+    const repo = opts.repo ?? undefined;
+    if (repo) {
+        const url = getRawUrl(repo, path);
+        const response = getResponse(url);
+        return response.status === '200';
+    }
+    if (FS.exists(path)) {
+        return true;
+    }
+    return false;
+};
+
+/**
+ * 🎯 Check if a file contains a specific string locally or in a GitHub repository
+ * @param {string} path ➡️ the file path to check
+ * @param {string} search ➡️ the content to search for in the file
+ * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
+ * @returns {boolean} 📤 true if the file contains the content, false otherwise
+ */
+export const fileContains = (path: string, search: string, opts: OPTS = {}) => {
+    const repo = opts.repo ?? undefined;
+    const caseSensitive = opts.caseSensitive ?? true;
+    let content = '';
+    if (repo) {
+        const url = getRawUrl(repo, path);
+        const response = getResponse(url);
+        if (response.status !== '200') {
+            return false;
+        }
+        content = response.content;
+    } else if (FS.exists(path)) {
+        content = FS.readFile(path) as string;
+    }
+    if (!caseSensitive) {
+        search = search.toLowerCase();
+        content = content.toLowerCase();
+    }
+    return content.includes(search);
+};
+
+/**
+ * 🎯 Run a series of checks on files, either locally or in a GitHub repository
+ * @param {CHECKS} checks ➡️ the checks to run on the files
+ * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
+ * @returns {CHECK_RESULT} 📤 the result of the checks
+ */
+export const runCheck = (checks: CHECKS, opts: OPTS = {}) => {
+    const result: CHECK_RESULT = {};
+    for (const filePath in checks) {
+        result[filePath] = {};
+        const tests = checks[filePath];
+        for (const testID in tests) {
+            const test = tests[testID];
+            const value = test.value;
+            switch (test.type) {
+                case 'exists':
+                    const validExists = fileExists(filePath, opts) === value;
+                    result[filePath][testID] = validExists;
+                    break;
+                case 'contains':
+                    const validContains = fileContains(filePath, value, opts);
+                    result[filePath][testID] = validContains;
+                    break;
+            }
+        }
+    }
+    return result;
+};
+
+// 🗃️ export types
+export type { CHECKS, CHECK_RESULT } from './index.d';

@@ -13,17 +13,17 @@ npm install @robert.tools/check-lib
 ### 📝 Sample usage
 
 ```typescript
-import { check-lib } from '@robert.tools/check-lib';
+import { runCheck } from '@robert.tools/check-lib';
 
-check-lib('hello'); // 'check-lib: hello'
+const testCase = { 'test-id1': { type: 'exists', value: true } };
+
+runCheck({ 'file.txt': testCase });
+runCheck({ 'file.txt': testCase }, { repo, caseSensitive: false });
 ```
 
-## 🗃️ commands
-
-After an npm install with `npm i` the following commands are available:
-
-* initialize placeholders: `npm run init <semantic>`
-* release a new version: `npm run release <semantic>`
+* type: 'exists' | 'contains'
+* value: any
+* caseSensitive: boolean (optional, default: true)
 
 ## ⚖️ Notes
 

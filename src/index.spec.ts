@@ -1,18 +1,193 @@
-/**
- * 🧪 testing module
- * @version 1.0.0
- * @date 2026-12-25
- * @license MIT
- * @author Robert Willemelis <github.com/willi84>
- */
-import { sample } from './index';
+import mock from 'mock-fs';
+import { fileContains, fileExists, getRawUrl, runCheck } from './index';
+import { spyOnURLs } from '@robert.tools/testing';
 
-describe('@robert.tools/check-lib', () => {
-    it('should return a check-lib string', () => {
-        expect(sample('hello')).toBe('sample: hello');
+// ⚓ CONSTANTS
+const repo = { owner: 'owner', repo: 'repo', branch: 'main' };
+
+const contentRemote = 'My remote Content';
+const LOCAL_1 = 'some local Content';
+const LOCAL_2 = '{ some: "local" }';
+const LOCAL_3 = 'some other Content';
+const rawBase = 'https://raw.githubusercontent.com';
+const remote1 = `${rawBase}/owner/repo/main/file.txt`;
+const remote2 = `${rawBase}/owner/repo/main/foo/other`;
+const mockConfig = {
+    [remote1]: { status: 200, content: contentRemote },
+    [remote2]: { status: 200, content: contentRemote },
+    fallback: { status: 404, content: 'fallback content' },
+};
+const FILE_1 = 'file.txt';
+const FILE_2 = 'file.json';
+const FILE_3 = 'foo/other';
+const LOCAL_FILES = { [FILE_1]: LOCAL_1, [FILE_2]: LOCAL_2, [FILE_3]: LOCAL_3 };
+
+describe('✅ getRawUrl()', () => {
+    const FN = getRawUrl;
+    it('should construct the correct raw URL', () => {
+        const repo = { owner: 'owner', repo: 'repo', branch: 'main' };
+        const path = 'file.txt';
+        const expected = `${rawBase}/owner/repo/main/file.txt`;
+        expect(FN(repo, path)).toEqual(expected);
     });
+});
 
-    it('should return a check-lib string with empty input', () => {
-        expect(sample('')).toBe('sample: ');
+describe('✅ fileExists()', () => {
+    const FN = fileExists;
+    let mockCommand: jest.SpyInstance;
+    beforeEach(() => {
+        mockCommand = spyOnURLs(mockConfig);
+        mock(LOCAL_FILES);
+    });
+    afterEach(() => {
+        mock.restore();
+        mockCommand.mockRestore();
+    });
+    it('should check local files', () => {
+        expect(FN('file.txt')).toEqual(true);
+        expect(FN('nonexistent.txt')).toEqual(false);
+    });
+    it('should check remote files', () => {
+        const opts = { repo };
+        expect(FN('file.txt', opts)).toEqual(true);
+        expect(FN('nonexistent.txt', opts)).toEqual(false);
+    });
+});
+describe('✅ fileContains()', () => {
+    const FN = fileContains;
+    let mockCommand: jest.SpyInstance;
+    beforeEach(() => {
+        mockCommand = spyOnURLs(mockConfig);
+        mock(LOCAL_FILES);
+    });
+    afterEach(() => {
+        mock.restore();
+        mockCommand.mockRestore();
+    });
+    it('test local files', () => {
+        expect(FN('file.txt', 'local')).toEqual(true);
+        expect(FN('file.json', 'local')).toEqual(true);
+        expect(FN('file.txt', 'remote')).toEqual(false);
+        expect(FN('file2.txt', 'local')).toEqual(false);
+        expect(FN('foo/other', 'local')).toEqual(false);
+        expect(FN('foo/other', 'other')).toEqual(true);
+        expect(FN('foo/other', 'remote')).toEqual(false);
+        expect(FN('bar/other', 'local')).toEqual(false);
+    });
+    it('test local files case insensitive', () => {
+        const opts = { caseSensitive: false };
+
+        // local text files
+        expect(FN('file.txt', 'Local content')).toEqual(false);
+        expect(FN('file.txt', 'Remote content')).toEqual(false);
+        expect(FN('file.txt', 'Local content', opts)).toEqual(true);
+        expect(FN('file.txt', 'Remote content', opts)).toEqual(false);
+
+        // local json
+        expect(FN('file.json', 'Local')).toEqual(false);
+        expect(FN('file.json', 'Local', opts)).toEqual(true);
+    });
+    it('test remote files', () => {
+        const opts = { repo };
+        expect(FN('file.txt', 'local', opts)).toEqual(false);
+        expect(FN('file.txt', 'remote', opts)).toEqual(true);
+        expect(FN('file2.txt', 'local', opts)).toEqual(false);
+        expect(FN('foo/other', 'local', opts)).toEqual(false);
+        expect(FN('foo/other', 'other', opts)).toEqual(false);
+        expect(FN('foo/other', 'remote', opts)).toEqual(true);
+        expect(FN('bar/other', 'local', opts)).toEqual(false);
+    });
+    it('test remote files case insensitive', () => {
+        const opts = { caseSensitive: false, repo };
+
+        // local text files
+        expect(FN('file.txt', 'Local content', { repo })).toEqual(false);
+        expect(FN('file.txt', 'Remote content', { repo })).toEqual(false);
+        expect(FN('file.txt', 'Local content', opts)).toEqual(false);
+        expect(FN('file.txt', 'Remote content', opts)).toEqual(true);
+    });
+    it('test remote files', () => {
+        const opts = { repo };
+        expect(FN('file.txt', 'remote', opts)).toEqual(true);
+    });
+});
+describe('✅ runCheck()', () => {
+    const FN = runCheck;
+    const file = 'file.txt';
+    const other = 'foo/other';
+    const TEST_EXISTS = { type: 'exists', value: true };
+    const TEST_LOCAL = { type: 'contains', value: 'local' };
+    const TEST_LOCAL_V2 = { type: 'contains', value: 'Local' };
+    const TEST_GLOBAL = { type: 'contains', value: 'remote' };
+    const TEST_GLOBAL_V2 = { type: 'contains', value: 'Remote' };
+    let mockCommand: jest.SpyInstance;
+    beforeEach(() => {
+        mockCommand = spyOnURLs(mockConfig);
+        mock(LOCAL_FILES);
+    });
+    afterEach(() => {
+        mock.restore();
+        mockCommand.mockRestore();
+    });
+    it('should test the existence of the file', () => {
+        const testID = 'foo-1';
+        const checks = { [testID]: TEST_EXISTS };
+        expect(FN({ [file]: checks })).toEqual({ [file]: { [testID]: true } });
+    });
+    it('should test if the file contains a specific string', () => {
+        const testID = 'foo-1';
+        const checks = { [testID]: TEST_LOCAL };
+        const EXPECTED = { [file]: { [testID]: true } };
+        expect(FN({ [file]: checks })).toEqual(EXPECTED);
+    });
+    it('should test if the file contains a specific string case insensitively', () => {
+        const opts = { caseSensitive: false };
+        const testID = 'foo-1';
+        const checks = { [testID]: TEST_LOCAL_V2 };
+        const EXPECTED = { [file]: { [testID]: true } };
+        expect(FN({ [file]: checks }, opts)).toEqual(EXPECTED);
+    });
+    it('should do multiple tests locally', () => {
+        const testID1 = 'foo-1';
+        const testID2 = 'foo-2';
+        const checks1 = { [testID1]: TEST_EXISTS, [testID2]: TEST_LOCAL };
+        const checks2 = { [testID2]: TEST_LOCAL };
+        expect(FN({ [file]: checks1, [other]: checks2 })).toEqual({
+            [file]: { [testID1]: true, [testID2]: true },
+            [other]: { [testID2]: false },
+        });
+    });
+    it('should do multiple tests globally', () => {
+        const opts = { repo };
+        const testID1 = 'foo-1';
+        const testID2 = 'foo-2';
+        const checks1 = { [testID1]: TEST_EXISTS, [testID2]: TEST_GLOBAL };
+        const checks2 = { [testID2]: TEST_LOCAL };
+        expect(FN({ [file]: checks1, [other]: checks2 }, opts)).toEqual({
+            [file]: { [testID1]: true, [testID2]: true },
+            [other]: { [testID2]: false },
+        });
+    });
+    it('should do multiple tests global with different case', () => {
+        const opts = { repo };
+        const opts_CI = { repo, caseSensitive: false };
+        const testID1 = 'exists-1';
+        const testID2 = 'contains-global-2';
+        const checks_v1 = { [testID1]: TEST_EXISTS, [testID2]: TEST_GLOBAL };
+        const checks_v2 = { [testID1]: TEST_EXISTS, [testID2]: TEST_GLOBAL_V2 };
+        // test with default option: case sensitive
+        expect(FN({ [file]: checks_v1 }, opts)).toEqual({
+            [file]: { [testID1]: true, [testID2]: true },
+        });
+        expect(FN({ [file]: checks_v2 }, opts)).toEqual({
+            [file]: { [testID1]: true, [testID2]: false },
+        });
+        // test without sensitive case option (case insensitive)
+        expect(FN({ [file]: checks_v1 }, opts_CI)).toEqual({
+            [file]: { [testID1]: true, [testID2]: true },
+        });
+        expect(FN({ [file]: checks_v2 }, opts_CI)).toEqual({
+            [file]: { [testID1]: true, [testID2]: true },
+        });
     });
 });

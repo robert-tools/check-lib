@@ -24,6 +24,8 @@ runCheck({ 'file.txt': testCase }, { repo, caseSensitive: false });
 * type: 'exists' | 'contains'
 * value: any
 * caseSensitive: boolean (optional, default: true)
+* base (optional, specifies the base node of a json)
+* inverted (optional, boolean, inverts the check)
 
 ## ⚖️ Notes
 

@@ -2,26 +2,38 @@ import mock from 'mock-fs';
 import { fileContains, fileExists, getRawUrl, runCheck } from './index';
 import { spyOnURLs } from '@robert.tools/testing';
 import type { REPO } from './types.d';
+import { LOG } from '@robert.tools/log';
 
 // ⚓ CONSTANTS
 const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
+const _ = JSON.stringify;
+const base = 'deps';
 
 const contentRemote = 'My remote Content';
 const LOCAL_1 = 'some local Content';
-const LOCAL_2 = '{ some: "local" }';
+const deps = { fs: '1.0.2', log: false };
+const LOCAL_2 = _({ some: 'local', deps });
 const LOCAL_3 = 'some other Content';
 const rawBase = 'https://raw.githubusercontent.com';
 const remote1 = `${rawBase}/owner/repo/main/file.txt`;
 const remote2 = `${rawBase}/owner/repo/main/foo/other`;
+const remote3 = `${rawBase}/owner/repo/main/file.json`;
 const mockConfig = {
     [remote1]: { status: 200, content: contentRemote },
     [remote2]: { status: 200, content: contentRemote },
+    [remote3]: { status: 200, content: _({ some: 'remote', deps }) },
     fallback: { status: 404, content: 'fallback content' },
 };
 const FILE_1 = 'file.txt';
 const FILE_2 = 'file.json';
 const FILE_3 = 'foo/other';
-const LOCAL_FILES = { [FILE_1]: LOCAL_1, [FILE_2]: LOCAL_2, [FILE_3]: LOCAL_3 };
+const FILE_4 = 'invalid.json';
+const LOCAL_FILES = {
+    [FILE_1]: LOCAL_1,
+    [FILE_2]: LOCAL_2,
+    [FILE_3]: LOCAL_3,
+    [FILE_4]: 'in valid',
+};
 
 describe('✅ getRawUrl()', () => {
     const FN = getRawUrl;
@@ -56,6 +68,8 @@ describe('✅ fileExists()', () => {
 });
 describe('✅ fileContains()', () => {
     const FN = fileContains;
+    const repoOpts = { repo };
+    const opts = { repo };
     let mockCommand: jest.SpyInstance;
     beforeEach(() => {
         mockCommand = spyOnURLs(mockConfig);
@@ -65,53 +79,93 @@ describe('✅ fileContains()', () => {
         mock.restore();
         mockCommand.mockRestore();
     });
-    it('test local files', () => {
-        expect(FN('file.txt', 'local')).toEqual(true);
-        expect(FN('file.json', 'local')).toEqual(true);
-        expect(FN('file.txt', 'remote')).toEqual(false);
-        expect(FN('file2.txt', 'local')).toEqual(false);
-        expect(FN('foo/other', 'local')).toEqual(false);
-        expect(FN('foo/other', 'other')).toEqual(true);
-        expect(FN('foo/other', 'remote')).toEqual(false);
-        expect(FN('bar/other', 'local')).toEqual(false);
-    });
-    it('test local files case insensitive', () => {
-        const opts = { caseSensitive: false };
+    describe('text', () => {
+        it('test remote files', () => {
+            expect(FN('file.txt', 'remote', opts)).toEqual(true);
+        });
+        it('test local files', () => {
+            expect(FN('file.txt', 'local')).toEqual(true);
+            expect(FN('file.json', 'local')).toEqual(true);
+            expect(FN('file.txt', 'remote')).toEqual(false);
+            expect(FN('file2.txt', 'local')).toEqual(false);
+            expect(FN('foo/other', 'local')).toEqual(false);
+            expect(FN('foo/other', 'other')).toEqual(true);
+            expect(FN('foo/other', 'remote')).toEqual(false);
+            expect(FN('bar/other', 'local')).toEqual(false);
+            expect(FN('bar/other', 'local', { inverted: true })).toEqual(true);
+        });
+        it('test local files case insensitive', () => {
+            const optsCI = { caseSensitive: false };
 
-        // local text files
-        expect(FN('file.txt', 'Local content')).toEqual(false);
-        expect(FN('file.txt', 'Remote content')).toEqual(false);
-        expect(FN('file.txt', 'Local content', opts)).toEqual(true);
-        expect(FN('file.txt', 'Remote content', opts)).toEqual(false);
+            // local text files
+            expect(FN('file.txt', 'Local content')).toEqual(false);
+            expect(FN('file.txt', 'Remote content')).toEqual(false);
+            expect(FN('file.txt', 'Local content', optsCI)).toEqual(true);
+            expect(FN('file.txt', 'Remote content', optsCI)).toEqual(false);
 
-        // local json
-        expect(FN('file.json', 'Local')).toEqual(false);
-        expect(FN('file.json', 'Local', opts)).toEqual(true);
-    });
-    it('test remote files', () => {
-        const opts = { repo };
-        expect(FN('file.txt', 'local', opts)).toEqual(false);
-        expect(FN('file.txt', 'remote', opts)).toEqual(true);
-        expect(FN('file2.txt', 'local', opts)).toEqual(false);
-        expect(FN('foo/other', 'local', opts)).toEqual(false);
-        expect(FN('foo/other', 'other', opts)).toEqual(false);
-        expect(FN('foo/other', 'remote', opts)).toEqual(true);
-        expect(FN('bar/other', 'local', opts)).toEqual(false);
-    });
-    it('test remote files case insensitive', () => {
-        const opts = { caseSensitive: false, repo };
+            // local json
+            expect(FN('file.json', 'Local')).toEqual(false);
+            expect(FN('file.json', 'Local', optsCI)).toEqual(true);
+        });
+        it('test remote files', () => {
+            expect(FN('file.txt', 'local', opts)).toEqual(false);
+            expect(FN('file.txt', 'remote', opts)).toEqual(true);
+            expect(FN('file2.txt', 'local', opts)).toEqual(false);
+            expect(FN('foo/other', 'local', opts)).toEqual(false);
+            expect(FN('foo/other', 'other', opts)).toEqual(false);
+            expect(FN('foo/other', 'remote', opts)).toEqual(true);
+            expect(FN('bar/other', 'local', opts)).toEqual(false);
+        });
+        it('test remote files case insensitive', () => {
+            const specialOpts = { caseSensitive: false, repo };
 
-        // local text files
-        expect(FN('file.txt', 'Local content', { repo })).toEqual(false);
-        expect(FN('file.txt', 'Remote content', { repo })).toEqual(false);
-        expect(FN('file.txt', 'Local content', opts)).toEqual(false);
-        expect(FN('file.txt', 'Remote content', opts)).toEqual(true);
+            // local text files
+            expect(FN('file.txt', 'Local content', { repo })).toEqual(false);
+            expect(FN('file.txt', 'Remote content', { repo })).toEqual(false);
+            expect(FN('file.txt', 'Local content', specialOpts)).toEqual(false);
+            expect(FN('file.txt', 'Remote content', specialOpts)).toEqual(true);
+        });
     });
-    it('test remote files', () => {
-        const opts = { repo };
-        expect(FN('file.txt', 'remote', opts)).toEqual(true);
+    describe('json', () => {
+        const file = 'file.json';
+        const opts = { base };
+        it('test json files', () => {
+            const optsSpecial = { base, repo, inverted: true };
+            expect(FN(file, { some: 'local' })).toEqual(true);
+            expect(FN(file, { some: 'remote' })).toEqual(false);
+            expect(FN(file, { fs: '1.0.2' }, { base })).toEqual(true);
+            expect(FN(file, { fs: '1.0.2' }, { base, repo })).toEqual(true);
+            expect(FN(file, { fs: '1.0.1' }, optsSpecial)).toEqual(true);
+        });
+        it('test invalid json file trigger warning message', () => {
+            const file = 'invalid.json';
+            let spyWARN = jest.spyOn(LOG, 'WARN');
+            expect(FN(file, { key: 'value' })).toEqual(false);
+            const error = `Unexpected token 'i', "in valid" is not valid JSON`;
+            const msg = `Failed to parse JSON file: ${file}, error: ${error}`;
+            expect(spyWARN).toHaveBeenCalledWith(msg);
+            spyWARN.mockRestore();
+        });
+        it('should check if JSON contains specific key-value pairs', () => {
+            expect(FN(file, { key: 'value' })).toEqual(false);
+            expect(FN(file, { some: 'local' })).toEqual(true);
+            expect(FN(file, { some: 'local' }, opts)).toEqual(false);
+            expect(FN(file, { fs: '1.1.2' }, opts)).toEqual(false);
+            expect(FN(file, { fs: '1.0.2', log: false }, opts)).toEqual(true);
+            expect(FN(file, { log: false }, opts)).toEqual(true);
+            expect(FN(file, { key: 'value' }, repoOpts)).toEqual(false);
+            expect(FN(file, { some: 'local' }, repoOpts)).toEqual(false);
+            expect(FN(file, { some: 'remote' }, repoOpts)).toEqual(true);
+        });
+        it('should respect the inverted option', () => {
+            const inverted = true;
+            const search = { key: 'value' };
+            expect(FN(file, search, { inverted })).toEqual(true);
+            expect(FN(file, search, { inverted, repo })).toEqual(true);
+        });
     });
 });
+
 describe('✅ runCheck()', () => {
     const FN = runCheck;
     const file = 'file.txt';

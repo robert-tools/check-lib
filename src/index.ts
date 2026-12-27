@@ -1,7 +1,9 @@
 import { FS } from '@robert.tools/fs';
 
-import type { CHECK_RESULT, CHECKS, REPO, OPTS } from './types';
+import type { CHECK_RESULT, CHECKS, REPO, OPTS, OBJECT } from './types';
 import { getResponse } from '@robert.tools/http';
+import { compare } from '@robert.tools/compare';
+import { LOG } from '@robert.tools/log';
 
 /**
  * 🎯 Get the raw URL of a file in a GitHub repository
@@ -9,7 +11,7 @@ import { getResponse } from '@robert.tools/http';
  * @returns {string} 📤 the raw URL of the file in the repository
  */
 export const getRawUrl = (repo: REPO, path: string): string => {
-    const host = 'https://raw.githubusercontent.com';
+    const host = 'https://raw.githubusercontent.com'; // TODO: extract to github
     return `${host}/${repo.owner}/${repo.repo}/${repo.branch}/${path}`;
 };
 
@@ -39,7 +41,11 @@ export const fileExists = (path: string, opts: OPTS = {}) => {
  * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
  * @returns {boolean} 📤 true if the file contains the content, false otherwise
  */
-export const fileContains = (path: string, search: string, opts: OPTS = {}) => {
+export const fileContains = (
+    path: string,
+    search: string | OBJECT,
+    opts: OPTS = {}
+) => {
     const repo = opts.repo ?? undefined;
     const caseSensitive = opts.caseSensitive ?? true;
     let content = '';
@@ -53,11 +59,31 @@ export const fileContains = (path: string, search: string, opts: OPTS = {}) => {
     } else if (FS.exists(path)) {
         content = FS.readFile(path) as string;
     }
-    if (!caseSensitive) {
-        search = search.toLowerCase();
-        content = content.toLowerCase();
+    const isJSON = typeof search === 'object' && search !== null;
+    if (isJSON) {
+        try {
+            const json = JSON.parse(content);
+            const jsonContent = opts.base ? json[opts.base] : json;
+            const contains = compare(jsonContent, search, { equal: false });
+            if (opts.inverted) {
+                return !contains;
+            }
+            return contains;
+        } catch (e: any) {
+            LOG.WARN(`Failed to parse JSON file: ${path}, error: ${e.message}`);
+        }
+    } else {
+        if (!caseSensitive) {
+            search = (search as string).toLowerCase();
+            content = content.toLowerCase();
+        }
+        const contains = content.includes(search as string);
+        if (opts.inverted) {
+            return !contains;
+        }
+        return contains;
     }
-    return content.includes(search);
+    return false;
 };
 
 /**
@@ -66,7 +92,7 @@ export const fileContains = (path: string, search: string, opts: OPTS = {}) => {
  * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
  * @returns {CHECK_RESULT} 📤 the result of the checks
  */
-export const runCheck = (checks: CHECKS, opts: OPTS = {}) => {
+export const runCheck = (checks: CHECKS, opts: OPTS = {}): CHECK_RESULT => {
     const result: CHECK_RESULT = {};
     for (const filePath in checks) {
         result[filePath] = {};

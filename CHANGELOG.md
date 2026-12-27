@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+### 🗃️ API changes
+
+- add support for inverted and base option in fileContains()
+- add support for json
+
 ## 1.0.2
 
 ### 🐛 bug fixes

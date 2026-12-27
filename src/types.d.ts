@@ -23,4 +23,7 @@ export type CHECK_RESULT = {
 export type OPTS = {
     repo?: REPO;
     caseSensitive?: boolean;
+    inverted?: boolean;
+    base?: string;
 };
+export type OBJECT = Record<string, unknown>;

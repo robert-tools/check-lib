@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+### 🗃️ API changes
+
+- define local options for each test
+
 ## 1.1.0
 
 ### 🗃️ API changes

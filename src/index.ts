@@ -85,6 +85,12 @@ export const fileContains = (
     }
     return false;
 };
+export const mergeOpts = (localOpts: OPTS, globalOpts: OPTS) => {
+    return {
+        ...globalOpts,
+        ...localOpts,
+    };
+};
 
 /**
  * 🎯 Run a series of checks on files, either locally or in a GitHub repository
@@ -100,13 +106,14 @@ export const runCheck = (checks: CHECKS, opts: OPTS = {}): CHECK_RESULT => {
         for (const testID in tests) {
             const test = tests[testID];
             const value = test.value;
+            const _opts = mergeOpts(test.opts ?? {}, opts); // override default opts with test-specific opts if available
             switch (test.type) {
                 case 'exists':
-                    const validExists = fileExists(filePath, opts) === value;
+                    const validExists = fileExists(filePath, _opts) === value;
                     result[filePath][testID] = validExists;
                     break;
                 case 'contains':
-                    const validContains = fileContains(filePath, value, opts);
+                    const validContains = fileContains(filePath, value, _opts);
                     result[filePath][testID] = validContains;
                     break;
             }

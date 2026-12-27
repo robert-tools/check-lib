@@ -6,6 +6,7 @@ export type REPO = {
 export type CHECK_ITEM = {
     type: string;
     value: any;
+    opts?: OPTS;
 };
 export type CHECK_ITEMS = {
     [key: string]: CHECK_ITEM;

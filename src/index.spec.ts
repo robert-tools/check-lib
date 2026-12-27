@@ -1,5 +1,11 @@
 import mock from 'mock-fs';
-import { fileContains, fileExists, getRawUrl, runCheck } from './index';
+import {
+    fileContains,
+    fileExists,
+    getRawUrl,
+    mergeOpts,
+    runCheck,
+} from './index';
 import { spyOnURLs } from '@robert.tools/testing';
 import type { REPO } from './types.d';
 import { LOG } from '@robert.tools/log';
@@ -163,6 +169,16 @@ describe('✅ fileContains()', () => {
             expect(FN(file, search, { inverted })).toEqual(true);
             expect(FN(file, search, { inverted, repo })).toEqual(true);
         });
+    });
+});
+
+describe('mergeOpts', () => {
+    const FN = mergeOpts;
+    it('should merge local and global options correctly', () => {
+        const localOpts = { caseSensitive: true };
+        const globalOpts = { inverted: true, repo };
+        const expected = { caseSensitive: true, inverted: true, repo };
+        expect(FN(localOpts, globalOpts)).toEqual(expected);
     });
 });
 

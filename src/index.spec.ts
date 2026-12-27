@@ -9,6 +9,7 @@ import {
 import { spyOnURLs } from '@robert.tools/testing';
 import type { REPO } from './types.d';
 import { LOG } from '@robert.tools/log';
+import { FS } from '@robert.tools/fs';
 
 // ⚓ CONSTANTS
 const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
@@ -69,7 +70,20 @@ describe('✅ fileExists()', () => {
     it('should check remote files', () => {
         const opts = { repo };
         expect(FN('file.txt', opts)).toEqual(true);
+        expect(mockCommand).toHaveBeenCalledTimes(1);
+        expect(FN('file.txt', opts)).toEqual(true);
+        expect(mockCommand).toHaveBeenCalledTimes(2);
         expect(FN('nonexistent.txt', opts)).toEqual(false);
+        expect(mockCommand).toHaveBeenCalledTimes(3);
+    });
+    it('should check remote files with cache', () => {
+        const opts = { repo, cache: {} };
+        expect(FN('file.txt', opts)).toEqual(true);
+        expect(mockCommand).toHaveBeenCalledTimes(1);
+        expect(FN('file.txt', opts)).toEqual(true);
+        expect(mockCommand).toHaveBeenCalledTimes(1); // should not be called again due to cache
+        expect(FN('nonexistent.txt', opts)).toEqual(false);
+        expect(mockCommand).toHaveBeenCalledTimes(2);
     });
 });
 describe('✅ fileContains()', () => {
@@ -77,17 +91,30 @@ describe('✅ fileContains()', () => {
     const repoOpts = { repo };
     const opts = { repo };
     let mockCommand: jest.SpyInstance;
+    let spyFS: jest.SpyInstance;
     beforeEach(() => {
         mockCommand = spyOnURLs(mockConfig);
         mock(LOCAL_FILES);
+        spyFS = jest.spyOn(FS, 'readFile');
     });
     afterEach(() => {
         mock.restore();
         mockCommand.mockRestore();
+        spyFS.mockRestore();
     });
     describe('text', () => {
-        it('test remote files', () => {
+        it('test remote files without cache', () => {
             expect(FN('file.txt', 'remote', opts)).toEqual(true);
+            expect(mockCommand).toHaveBeenCalledTimes(1);
+            expect(FN('file.txt', 'remote', opts)).toEqual(true);
+            expect(mockCommand).toHaveBeenCalledTimes(2);
+        });
+        it('test remote files with cache', () => {
+            const opts = { repo, cache: {} };
+            expect(FN('file.txt', 'remote', opts)).toEqual(true);
+            expect(mockCommand).toHaveBeenCalledTimes(1);
+            expect(FN('file.txt', 'remote', opts)).toEqual(true);
+            expect(mockCommand).toHaveBeenCalledTimes(1); // should not be called again due to cache
         });
         it('test local files', () => {
             expect(FN('file.txt', 'local')).toEqual(true);
@@ -99,6 +126,19 @@ describe('✅ fileContains()', () => {
             expect(FN('foo/other', 'remote')).toEqual(false);
             expect(FN('bar/other', 'local')).toEqual(false);
             expect(FN('bar/other', 'local', { inverted: true })).toEqual(true);
+        });
+        it('test local files without cache', () => {
+            expect(FN('file.txt', 'local')).toEqual(true);
+            expect(spyFS).toHaveBeenCalledTimes(1);
+            expect(FN('file.txt', 'local')).toEqual(true);
+            expect(spyFS).toHaveBeenCalledTimes(2);
+        });
+        it('test local files with cache', () => {
+            const opts = { cache: {} };
+            expect(FN('file.txt', 'local', opts)).toEqual(true);
+            expect(spyFS).toHaveBeenCalledTimes(1);
+            expect(FN('file.txt', 'local', opts)).toEqual(true);
+            expect(spyFS).toHaveBeenCalledTimes(1); // should not be called again due to cache
         });
         it('test local files case insensitive', () => {
             const optsCI = { caseSensitive: false };

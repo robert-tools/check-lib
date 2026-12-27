@@ -26,5 +26,14 @@ export type OPTS = {
     caseSensitive?: boolean;
     inverted?: boolean;
     base?: string;
+    cache?: Record<string, CACHE_ITEM>;
 };
 export type OBJECT = Record<string, unknown>;
+export type CACHE_ITEM = {
+    content: string;
+    exists: boolean;
+};
+export type CONTENT_ITEM = {
+    content: string;
+    exists: boolean;
+};

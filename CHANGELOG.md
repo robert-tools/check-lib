@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+### 🗃️ API changes
+
+- add caching support
+
 ## 1.1.1
 
 ### 🗃️ API changes

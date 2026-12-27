@@ -1,6 +1,14 @@
 import { FS } from '@robert.tools/fs';
 
-import type { CHECK_RESULT, CHECKS, REPO, OPTS, OBJECT } from './types';
+import type {
+    CHECK_RESULT,
+    CHECKS,
+    REPO,
+    OPTS,
+    OBJECT,
+    CACHE_ITEM,
+    CONTENT_ITEM,
+} from './types';
 import { getResponse } from '@robert.tools/http';
 import { compare } from '@robert.tools/compare';
 import { LOG } from '@robert.tools/log';
@@ -16,22 +24,49 @@ export const getRawUrl = (repo: REPO, path: string): string => {
 };
 
 /**
+ * 🎯 Get the content of a file locally or in a GitHub repository with caching support
+ * @param {string} path ➡️ the file path to get the content from
+ * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo, cache)
+ * @returns {CONTENT_ITEM} 📤 the content and existence status of the file
+ */
+export const getContent = (path: string, opts: OPTS = {}): CONTENT_ITEM => {
+    const repo = opts.repo ?? undefined;
+    let content: string = '';
+    let exists = true;
+    const cacheID = `${repo?.owner ?? ''}/${repo?.repo ?? ''}/${repo?.branch ?? ''}/${path}`;
+    if (opts.cache && opts.cache[cacheID]) {
+        content = opts.cache[cacheID].content;
+        exists = opts.cache[cacheID].exists;
+    } else if (repo) {
+        const url = getRawUrl(repo, path);
+        const response = getResponse(url);
+        if (response.status !== '200') {
+            content = '';
+            exists = false;
+        } else {
+            content = response.content;
+            exists = true;
+        }
+    } else if (FS.exists(path)) {
+        content = FS.readFile(path) as string;
+    } else {
+        exists = false;
+    }
+    // cache value
+    if (opts.cache) {
+        opts.cache[cacheID] = { content, exists };
+    }
+    return { content, exists };
+};
+
+/**
  * 🎯 Check if a file exists locally or in a GitHub repository
  * @param {string} path ➡️ the file path to check
  * @param {OPTS} [opts] ➡️ optional parameters (e.g. repo)
  * @returns {boolean} 📤 true if the file exists, false otherwise
  */
 export const fileExists = (path: string, opts: OPTS = {}) => {
-    const repo = opts.repo ?? undefined;
-    if (repo) {
-        const url = getRawUrl(repo, path);
-        const response = getResponse(url);
-        return response.status === '200';
-    }
-    if (FS.exists(path)) {
-        return true;
-    }
-    return false;
+    return getContent(path, opts).exists;
 };
 
 /**
@@ -46,19 +81,8 @@ export const fileContains = (
     search: string | OBJECT,
     opts: OPTS = {}
 ) => {
-    const repo = opts.repo ?? undefined;
     const caseSensitive = opts.caseSensitive ?? true;
-    let content = '';
-    if (repo) {
-        const url = getRawUrl(repo, path);
-        const response = getResponse(url);
-        if (response.status !== '200') {
-            return false;
-        }
-        content = response.content;
-    } else if (FS.exists(path)) {
-        content = FS.readFile(path) as string;
-    }
+    let content = getContent(path, opts).content;
     const isJSON = typeof search === 'object' && search !== null;
     if (isJSON) {
         try {
@@ -100,6 +124,8 @@ export const mergeOpts = (localOpts: OPTS, globalOpts: OPTS) => {
  */
 export const runCheck = (checks: CHECKS, opts: OPTS = {}): CHECK_RESULT => {
     const result: CHECK_RESULT = {};
+    const cache: Record<string, CACHE_ITEM> = {};
+    opts['cache'] = cache;
     for (const filePath in checks) {
         result[filePath] = {};
         const tests = checks[filePath];

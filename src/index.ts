@@ -8,10 +8,14 @@ import type {
     OBJECT,
     CACHE_ITEM,
     CONTENT_ITEM,
+    RESULT_ITEMS,
+    CONFIGS,
+    DIFF_STATS,
 } from './types';
 import { getResponse } from '@robert.tools/http';
 import { compare } from '@robert.tools/compare';
 import { LOG } from '@robert.tools/log';
+import { getValue } from './utils/utils';
 
 /**
  * 🎯 Get the raw URL of a file in a GitHub repository
@@ -147,4 +151,58 @@ export const runCheck = (checks: CHECKS, opts: OPTS = {}): CHECK_RESULT => {
     }
     return result;
 };
-export type { REPO, CHECKS, CHECK_RESULT } from './types';
+
+/**
+ * 🎯 Get the differences between remote and local check results
+ * @param {CHECKS} CHECKS ➡️ the checks to compare
+ * @param {RESULT_ITEMS} results ➡️ the results of the checks
+ * @param {CONFIGS} config ➡️ the configuration for remote and local sources
+ * @returns {DIFF_STATS} 📤 the statistics of differences and matches
+ */
+export const getDiffs = (
+    CHECKS: CHECKS,
+    results: RESULT_ITEMS,
+    config: CONFIGS
+): DIFF_STATS => {
+    const stats: DIFF_STATS = { diffs: {}, ok: {} };
+    for (const file in CHECKS) {
+        const remoteResult = results.remote[file];
+        const localResult = results.local[file];
+        const remoteFileValue = getContent(file, config.remote).content;
+        const localFileValue = getContent(file, config.local).content;
+        for (const id in remoteResult) {
+            const uuid = `${file}:${id}`;
+            const remote = remoteResult[id];
+            const local = localResult[id];
+            const check = CHECKS[file][id];
+            if (!check) {
+                LOG.WARN(`[${file}] Check not found: ${id}`);
+                continue; // Skip this iteration if check is not found
+            }
+            const expected = check.value;
+            const remoteValue = getValue(check, remoteFileValue);
+            const localValue = getValue(check, localFileValue);
+            const type = remote !== local ? 'diffs' : 'ok';
+            stats[type][uuid] = {
+                remote,
+                local,
+                file,
+                id,
+                expected,
+                remoteValue,
+                localValue,
+            };
+        }
+    }
+    return stats;
+};
+
+export type {
+    REPO,
+    CHECKS,
+    CHECK_RESULT,
+    CHECK_ITEM,
+    DIFF_STATS,
+    RESULT_ITEMS,
+    CONFIGS,
+} from './types';

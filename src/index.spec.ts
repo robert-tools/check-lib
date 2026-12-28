@@ -5,6 +5,7 @@ import {
     getRawUrl,
     mergeOpts,
     runCheck,
+    getDiffs,
 } from './index';
 import { spyOnURLs } from '@robert.tools/testing';
 import type { REPO } from './types';
@@ -16,11 +17,11 @@ const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
 const _ = JSON.stringify;
 const base = 'deps';
 
-const contentRemote = 'My remote Content';
+const contentRemote = 'My remote Content from Robert aus berlin';
 const LOCAL_1 = 'some local Content';
 const deps = { fs: '1.0.2', log: false };
 const LOCAL_2 = _({ some: 'local', deps });
-const LOCAL_3 = 'some other Content';
+const LOCAL_3 = 'some other Content from Robert aus Berlin';
 const rawBase = 'https://raw.githubusercontent.com';
 const remote1 = `${rawBase}/owner/repo/main/file.txt`;
 const remote2 = `${rawBase}/owner/repo/main/foo/other`;
@@ -300,5 +301,114 @@ describe('✅ runCheck()', () => {
         expect(FN({ [file]: checks_v2 }, opts_CI)).toEqual({
             [file]: { [testID1]: true, [testID2]: true },
         });
+    });
+});
+
+describe('getDiffs', () => {
+    let mockCommand: jest.SpyInstance;
+    const optsCS = { caseSensitive: false };
+    beforeEach(() => {
+        mock({
+            'file.txt': 'das ist\n Robert Willemelis\n aus Berlin',
+        });
+        mockCommand = spyOnURLs(mockConfig);
+    });
+    afterEach(() => {
+        mock.restore();
+        mockCommand.mockRestore();
+    });
+    const FN = getDiffs;
+    const FILE = 'file.txt';
+    const ID_EXIST = 'file-exists';
+    const HAS_NAME = 'has-name';
+    const HAS_CITY = 'has-city';
+    const CHECKS = {
+        [FILE]: {
+            [ID_EXIST]: { type: 'exists', value: true },
+            [HAS_NAME]: { type: 'contains', value: 'Robert Willemelis' },
+            [HAS_CITY]: { type: 'contains', value: 'Berlin', opts: optsCS },
+        },
+    };
+    const cache = {};
+    const config = {
+        local: { cache },
+        remote: { cache, repo },
+    };
+    it('should skip comparing test with unknown IDs', () => {
+        const spy = jest.spyOn(LOG, 'WARN');
+        const results = {
+            remote: { [FILE]: { foobar: true, [ID_EXIST]: true } }, // foobar not exists as testID
+            local: { [FILE]: { foobar: true, [ID_EXIST]: true } },
+        };
+        const diffs = FN(CHECKS, results, config);
+        const expected = {
+            diffs: {},
+            ok: {
+                'file.txt:file-exists': {
+                    remote: true,
+                    local: true,
+                    file: 'file.txt',
+                    id: 'file-exists',
+                    expected: true,
+                    remoteValue: '',
+                    localValue: '',
+                },
+            },
+        };
+        expect(diffs).toEqual(expected);
+        expect(spy).toHaveBeenCalledWith('[file.txt] Check not found: foobar');
+    });
+    it('should return different diffs', () => {
+        const results = {
+            remote: {
+                [FILE]: {
+                    [ID_EXIST]: true,
+                    [HAS_NAME]: false,
+                    [HAS_CITY]: true,
+                },
+            },
+            local: {
+                [FILE]: {
+                    [ID_EXIST]: true,
+                    [HAS_NAME]: true,
+                    [HAS_CITY]: true,
+                },
+            },
+        };
+        const diffs = FN(CHECKS, results, config);
+        const expected = {
+            diffs: {
+                'file.txt:has-name': {
+                    remote: false,
+                    local: true,
+                    file: 'file.txt',
+                    id: 'has-name',
+                    expected: 'Robert Willemelis',
+                    remoteValue: undefined,
+                    localValue: 'Robert Willemelis',
+                },
+            },
+            ok: {
+                'file.txt:has-city': {
+                    remote: true,
+                    local: true,
+                    file: 'file.txt',
+                    id: 'has-city',
+                    expected: 'Berlin',
+                    remoteValue: 'berlin',
+                    localValue: 'Berlin',
+                },
+                'file.txt:file-exists': {
+                    remote: true,
+                    local: true,
+                    file: 'file.txt',
+                    id: 'file-exists',
+                    expected: true,
+                    remoteValue: '',
+                    localValue: '',
+                },
+            },
+        };
+        expect(diffs).toEqual(expected);
     });
 });

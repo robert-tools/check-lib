@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+### 🗃️ API changes
+
+- add getDiffs(): get differences between remote and local check results
+- export types: CHECK_ITEM, DIFF_STATS, RESULT_ITEMS, CONFIGS,
+
 ## 1.2.2
 
 ### 🐛 bug fixes

@@ -15,7 +15,7 @@ import type {
 import { getResponse } from '@robert.tools/http';
 import { compare } from '@robert.tools/compare';
 import { LOG } from '@robert.tools/log';
-import { getValue } from './utils/utils';
+import { _isJSON, getValue } from './utils/utils';
 
 /**
  * 🎯 Get the raw URL of a file in a GitHub repository
@@ -82,12 +82,12 @@ export const fileExists = (path: string, opts: OPTS = {}) => {
  */
 export const fileContains = (
     path: string,
-    search: string | OBJECT,
+    search: string | OBJECT | string[],
     opts: OPTS = {}
 ) => {
     const caseSensitive = opts.caseSensitive ?? true;
     let content = getContent(path, opts).content;
-    const isJSON = typeof search === 'object' && search !== null;
+    const isJSON = _isJSON(search);
     if (isJSON) {
         try {
             const json = JSON.parse(content);
@@ -100,6 +100,16 @@ export const fileContains = (
         } catch (e: any) {
             LOG.WARN(`Failed to parse JSON file: ${path}, error: ${e.message}`);
         }
+    } else if (Array.isArray(search) === true) {
+        const expected = opts.inverted ? false : true;
+        let isValid = true;
+        for (const item of search) {
+            if (content.includes(item) !== expected) {
+                isValid = false;
+                break;
+            }
+        }
+        return isValid;
     } else {
         if (!caseSensitive) {
             search = (search as string).toLowerCase();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+### 🗃️ API changes
+
+- add array support as search value
+
 ## 1.3.0
 
 ### 🗃️ API changes

@@ -34,7 +34,9 @@ export const getJSON = (content: string, opts: OPTS = {}) => {
     try {
         const json = JSON.parse(content);
         if (opts.base) {
+            console.log(json)
             return json[opts.base] || {};
+
         }
         return json;
     } catch {
@@ -53,12 +55,27 @@ export const getValue = (
     content: string
 ): $string | object => {
     const isJSON = _isJSON(check.value);
-    const isString = typeof check.value === 'string';
+    const isArray = Array.isArray(check.value) === true;
+    const list = [];
     const opts = check.opts || {};
+    if (isArray) {
+        for (const item of check.value) {
+            const isString = typeof item === 'string';
+            const regexOpts = opts.caseSensitive === false ? 'mi' : 'm';
+            const regexStr = isString ? item.replace(/\s/g, '\\s*') : '';
+            const defaultRegex = new RegExp(regexStr, regexOpts);
+            const regex = check.regex ? check.regex : defaultRegex;
+            const value = getMatch(content, regex);
+            if (value !== undefined) {
+                list.push(value);
+            }
+        }
+    }
+    const isString = typeof check.value === 'string';
     const regexOpts = opts.caseSensitive === false ? 'mi' : 'm';
     const regexStr = isString ? check.value.replace(/\s/g, '\\s*') : '';
     const defaultRegex = new RegExp(regexStr, regexOpts);
     const regex = check.regex ? check.regex : defaultRegex;
     const regexValue = getMatch(content, regex);
-    return isJSON ? getJSON(content, check.opts) : regexValue;
+    return isArray ? list : isJSON ? getJSON(content, check.opts) : regexValue;
 };

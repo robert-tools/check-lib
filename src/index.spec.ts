@@ -17,9 +17,10 @@ const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
 const _ = JSON.stringify;
 const base = 'deps';
 
-const contentRemote = 'My remote Content from Robert aus berlin';
-const LOCAL_1 = 'some local Content';
-const deps = { fs: '1.0.2', log: false };
+const contentRemote = 'My remote Content from Robert aus berlin Robert Willemelis';
+const LOCAL_1 = 'some local Content Robert Willemelis MIT';
+const fs = '1.0.2';
+const deps = { fs, log: false };
 const LOCAL_2 = _({ some: 'local', deps });
 const LOCAL_3 = 'some other Content from Robert aus Berlin';
 const rawBase = 'https://raw.githubusercontent.com';
@@ -29,7 +30,7 @@ const remote3 = `${rawBase}/owner/repo/main/file.json`;
 const mockConfig = {
     [remote1]: { status: 200, content: contentRemote },
     [remote2]: { status: 200, content: contentRemote },
-    [remote3]: { status: 200, content: _({ some: 'remote', deps }) },
+    [remote3]: { status: 200, content: _({ some: 'remote', deps: { fs } }) },
     fallback: { status: 404, content: 'fallback content' },
 };
 const FILE_1 = 'file.txt';
@@ -118,7 +119,14 @@ describe('✅ fileContains()', () => {
             expect(mockCommand).toHaveBeenCalledTimes(1); // should not be called again due to cache
         });
         it('test local files', () => {
+            const optsIn = { inverted: true };
+            const optsCs = { caseSensitive: false };
             expect(FN('file.txt', 'local')).toEqual(true);
+            expect(FN('file.txt', ['local', 'some'])).toEqual(true);
+            expect(FN('file.txt', ['foo', 'bar'], optsIn)).toEqual(true);
+            expect(FN('file.txt', ['Robert Willemelis', 'MIT'])).toEqual(true);
+            expect(FN('file.txt', ['foo', 'some'], optsIn)).toEqual(false);
+            expect(FN('file.txt', ['local', 'Some'], optsCs)).toEqual(false);
             expect(FN('file.json', 'local')).toEqual(true);
             expect(FN('file.txt', 'remote')).toEqual(false);
             expect(FN('file2.txt', 'local')).toEqual(false);
@@ -126,7 +134,7 @@ describe('✅ fileContains()', () => {
             expect(FN('foo/other', 'other')).toEqual(true);
             expect(FN('foo/other', 'remote')).toEqual(false);
             expect(FN('bar/other', 'local')).toEqual(false);
-            expect(FN('bar/other', 'local', { inverted: true })).toEqual(true);
+            expect(FN('bar/other', 'local', optsIn)).toEqual(true);
         });
         it('test local files without cache', () => {
             expect(FN('file.txt', 'local')).toEqual(true);
@@ -309,7 +317,8 @@ describe('getDiffs', () => {
     const optsCS = { caseSensitive: false };
     beforeEach(() => {
         mock({
-            'file.txt': 'das ist\n Robert Willemelis\n aus Berlin',
+            'file.txt': 'das ist\n Robert Willemelis\n aus Berlin Robert Willemelis',
+            'file.json': _({ deps: { fs: '1.0.2', log: '1.2.3' } }),
         });
         mockCommand = spyOnURLs(mockConfig);
     });
@@ -319,14 +328,30 @@ describe('getDiffs', () => {
     });
     const FN = getDiffs;
     const FILE = 'file.txt';
+    const FILE_JSON = 'file.json';
     const ID_EXIST = 'file-exists';
+    const HAS_DEPS = 'has-deps';
     const HAS_NAME = 'has-name';
     const HAS_CITY = 'has-city';
+    const HAS_PLACEHOLDER = 'has-placeholder';
+    const list = ['Robert Willemelis', '<foo>', '<bar>'];
     const CHECKS = {
         [FILE]: {
             [ID_EXIST]: { type: 'exists', value: true },
             [HAS_NAME]: { type: 'contains', value: 'Robert Willemelis' },
             [HAS_CITY]: { type: 'contains', value: 'Berlin', opts: optsCS },
+            [HAS_PLACEHOLDER]: {
+                type: 'contains',
+                value: list,
+                opts: optsCS,
+            },
+        },
+        [FILE_JSON]: {
+            [HAS_DEPS]: {
+                type: 'contains',
+                value: deps,
+                opts: { base: 'deps' },
+            },
         },
     };
     const cache = {};
@@ -334,6 +359,51 @@ describe('getDiffs', () => {
         local: { cache },
         remote: { cache, repo },
     };
+    it('should check dependencies', () => {
+        const results = {
+            remote: { [FILE_JSON]: { [HAS_DEPS]: true } },
+            local: { [FILE_JSON]: { [HAS_DEPS]: false } },
+        };
+        const diffs = FN(CHECKS, results, config);
+        const expected = {
+            diffs: {
+                'file.json:has-deps': {
+                    remote: true,
+                    local: false,
+                    file: FILE_JSON,
+                    id: 'has-deps',
+                    expected: deps,
+                    remoteValue: { fs },
+                    localValue: { fs, log: '1.2.3' },
+                },
+            },
+            ok: {},
+        };
+        expect(diffs).toEqual(expected);
+    });
+    it('should handle array support in getDiff', () => {
+        const results = {
+            remote: { [FILE]: { [HAS_PLACEHOLDER]: false } }, // foobar not exists as testID
+            local: { [FILE]: { [HAS_PLACEHOLDER]: false } },
+        };
+        const diffs = FN(CHECKS, results, config);
+        const expected = {
+            ok: {
+                'file.txt:has-placeholder': {
+                    remote: false,
+                    local: false,
+                    file: 'file.txt',
+                    id: 'has-placeholder',
+                    expected: list,
+                    remoteValue: ['Robert Willemelis'],
+                    localValue: ['Robert Willemelis'],
+                },
+            },
+            diffs: {},
+        };
+        expect(diffs).toEqual(expected);
+        // expect(FN('file.txt', ['Robert Willemelis', 'MIT'], optsIn)).toEqual(true);
+    });
     it('should skip comparing test with unknown IDs', () => {
         const spy = jest.spyOn(LOG, 'WARN');
         const results = {

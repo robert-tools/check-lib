@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+### 🐛 bug fixes
+
+- rename types.d.ts to index.d.ts and fix type export by extra npm task
+
 ## 1.2.0
 
 ### 🗃️ API changes

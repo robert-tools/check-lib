@@ -7,7 +7,7 @@ import {
     runCheck,
 } from './index';
 import { spyOnURLs } from '@robert.tools/testing';
-import type { REPO } from './types.d';
+import type { REPO } from './index.d';
 import { LOG } from '@robert.tools/log';
 import { FS } from '@robert.tools/fs';
 

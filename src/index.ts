@@ -8,7 +8,7 @@ import type {
     OBJECT,
     CACHE_ITEM,
     CONTENT_ITEM,
-} from './index.d';
+} from './types';
 import { getResponse } from '@robert.tools/http';
 import { compare } from '@robert.tools/compare';
 import { LOG } from '@robert.tools/log';
@@ -147,3 +147,4 @@ export const runCheck = (checks: CHECKS, opts: OPTS = {}): CHECK_RESULT => {
     }
     return result;
 };
+export type { REPO, CHECKS, CHECK_RESULT } from './types';

@@ -1,18 +1,17 @@
 {
     "name": "@robert.tools/check-lib",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "description": "Checks a lib against specific things.",
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "exports": {
         ".": {
-            "types": "./index.d.ts",
+            "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         }
     },
     "files": [
-        "dist",
-        "index.d.ts"
+        "dist"
     ],
     "scripts": {
         "init": "robi init",
@@ -21,7 +20,7 @@
         "version": "robi version",
         "verbose": "robi verbose",
         "pub": "npm whoami && npm publish --access public",
-        "copy-types": "cp src/index.d.ts dist/index.d.ts",
+        "copy-types": "cp src/types.d.ts dist/types.d.ts",
         "build-only": "rm -rf dist && tsc -p tsconfig.build.json",
         "build": "npm run build-only && npm run copy-types",
         "test": "jest --coverage --runInBand --verbose --no-watchman",

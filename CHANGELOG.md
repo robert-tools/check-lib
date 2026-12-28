@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+### 🐛 bug fixes
+
+- export typings for the function to be exported
+
 ## 1.2.1
 
 ### 🐛 bug fixes

@@ -17,8 +17,8 @@ const repo: REPO = { owner: 'owner', repo: 'repo', branch: 'main' };
 const _ = JSON.stringify;
 const base = 'deps';
 
-const contentRemote = 'My remote Content from Robert aus berlin Robert Willemelis';
-const LOCAL_1 = 'some local Content Robert Willemelis MIT';
+const contentRemote = 'My remote Content from Robert aus berlin <lorem>';
+const LOCAL_1 = 'some local Content <lorem> <ipsum>';
 const fs = '1.0.2';
 const deps = { fs, log: false };
 const LOCAL_2 = _({ some: 'local', deps });
@@ -124,7 +124,7 @@ describe('✅ fileContains()', () => {
             expect(FN('file.txt', 'local')).toEqual(true);
             expect(FN('file.txt', ['local', 'some'])).toEqual(true);
             expect(FN('file.txt', ['foo', 'bar'], optsIn)).toEqual(true);
-            expect(FN('file.txt', ['Robert Willemelis', 'MIT'])).toEqual(true);
+            expect(FN('file.txt', ['<lorem>', '<ipsum>'])).toEqual(true);
             expect(FN('file.txt', ['foo', 'some'], optsIn)).toEqual(false);
             expect(FN('file.txt', ['local', 'Some'], optsCs)).toEqual(false);
             expect(FN('file.json', 'local')).toEqual(true);
@@ -317,7 +317,7 @@ describe('getDiffs', () => {
     const optsCS = { caseSensitive: false };
     beforeEach(() => {
         mock({
-            'file.txt': 'das ist\n Robert Willemelis\n aus Berlin Robert Willemelis',
+            'file.txt': 'das ist\n Robert Willemelis\n aus Berlin <lorem>',
             'file.json': _({ deps: { fs: '1.0.2', log: '1.2.3' } }),
         });
         mockCommand = spyOnURLs(mockConfig);
@@ -334,7 +334,7 @@ describe('getDiffs', () => {
     const HAS_NAME = 'has-name';
     const HAS_CITY = 'has-city';
     const HAS_PLACEHOLDER = 'has-placeholder';
-    const list = ['Robert Willemelis', '<foo>', '<bar>'];
+    const list = ['<lorem>', '<foo>', '<bar>'];
     const CHECKS = {
         [FILE]: {
             [ID_EXIST]: { type: 'exists', value: true },
@@ -395,14 +395,13 @@ describe('getDiffs', () => {
                     file: 'file.txt',
                     id: 'has-placeholder',
                     expected: list,
-                    remoteValue: ['Robert Willemelis'],
-                    localValue: ['Robert Willemelis'],
+                    remoteValue: ['<lorem>'],
+                    localValue: ['<lorem>'],
                 },
             },
             diffs: {},
         };
         expect(diffs).toEqual(expected);
-        // expect(FN('file.txt', ['Robert Willemelis', 'MIT'], optsIn)).toEqual(true);
     });
     it('should skip comparing test with unknown IDs', () => {
         const spy = jest.spyOn(LOG, 'WARN');

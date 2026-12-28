@@ -34,9 +34,7 @@ export const getJSON = (content: string, opts: OPTS = {}) => {
     try {
         const json = JSON.parse(content);
         if (opts.base) {
-            console.log(json)
             return json[opts.base] || {};
-
         }
         return json;
     } catch {
